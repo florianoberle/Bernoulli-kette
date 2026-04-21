@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bernoulli-Simulation: Treffer-Statistik</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #0071ff;
+            --secondary: rgb(23, 98, 158);
+            --bg: #f3f4f6;
+            --card: #ffffff;
+            --text: #1f2937;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            max-width: 900px;
+            width: 100%;
+            background: var(--card);
+            padding: 2rem;
+            border-radius: 16px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 { margin-top: 0; color: var(--primary); text-align: center; }
+        p { text-align: center; color: #6b7280; margin-bottom: 20px; }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            background-color: var(--primary);
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.1s, background-color 0.2s;
+        }
+
+        button:hover { filter: brightness(1.1); }
+        button:active { transform: scale(0.98); }
+        .btn-multi { background-color: var(--secondary); }
+        .btn-reset { background-color: #ef4444; }
+
+        .display {
+            text-align: center;
+            font-size: 1.1rem;
+            margin: 20px 0;
+            padding: 15px;
+            background-color: #f9fafb;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            min-height: 24px;
+        }
+
+        .chart-container {
+            height: 350px;
+            width: 100%;
+            margin-top: 20px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 25px;
+        }
+
+        .stat-card {
+            background: #ffffff;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+            text-align: center;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);
+        }
+
+        .stat-val { font-size: 1.5rem; font-weight: bold; color: var(--primary); display: block; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Bernoulli-Ketten Simulation</h1>
+    <p>Ein Treffer entspricht einer gewürfelten <b>6</b>.</p>
+    
+    <div class="controls">
+        <button onclick="rollSingle()">Einmal würfeln</button>
+        <button onclick="runChain(100, 1)">100er Kette werfen</button>
+        <button onclick="runChain(100, 10)" class="btn-multi">10x 100er Kette (Schnelldurchlauf)</button>
+        <button onclick="resetData()" class="btn-reset">Statistik zurücksetzen</button>
+    </div>
+
+    <div class="display" id="output">
+        Bereit für das Experiment...
+    </div>
+
+    <div class="chart-container">
+        <canvas id="histogram"></canvas>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <span class="stat-val" id="totalChains">0</span>
+            Anzahl der 100er-Ketten
+        </div>
+        <div class="stat-card">
+            <span class="stat-val" id="lastX">-</span>
+            Letztes Ergebnis (X)
+        </div>
+    </div>
+</div>
+
+<script>
+    let histogramData = new Array(101).fill(0); 
+    let chainsCount = 0;
+    const ctx = document.getElementById('histogram').getContext('2d');
+    
+    // Chart initialisieren
+    const chart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: Array.from({length: 101}, (_, i) => i),
+            datasets: [{
+                label: 'Häufigkeit von X Treffern',
+                data: histogramData,
+                backgroundColor: '#004deb',
+                borderRadius: 4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: { beginAtZero: true, title: { display: true, text: 'Anzahl Beobachtungen' } },
+                x: { title: { display: true, text: 'Trefferanzahl X (Anzahl Sechsen)' }, min: 0, max: 40 } // Fokus auf relevanten Bereich
+            },
+            plugins: {
+                legend: { display: false }
+            }
+        }
+    });
+
+    function rollDie() {
+        return Math.floor(Math.random() * 6) + 1;
+    }
+
+    function rollSingle() {
+        const result = rollDie();
+        const isHit = result === 6;
+        document.getElementById('output').innerHTML = `Gewürfelt: <b>${result}</b> &rarr; ${isHit ? '<span style="color:#10b981">TREFFER!</span>' : 'Kein Treffer'}`;
+    }
+
+    function runChain(n, iterations) {
+        let lastHits = 0;
+        
+        for (let j = 0; j < iterations; j++) {
+            let hits = 0;
+            for (let i = 0; i < n; i++) {
+                if (rollDie() === 6) hits++;
+            }
+            histogramData[hits]++;
+            chainsCount++;
+            lastHits = hits;
+        }
+
+        if (iterations === 1) {
+            document.getElementById('output').innerHTML = `100er Kette abgeschlossen: <b>X = ${lastHits}</b>`;
+        } else {
+            document.getElementById('output').innerHTML = `<b>${iterations} x 100er Ketten</b> wurden der Statistik hinzugefügt.`;
+        }
+
+        document.getElementById('lastX').innerText = lastHits;
+        document.getElementById('totalChains').innerText = chainsCount;
+        chart.update();
+    }
+
+    function resetData() {
+        histogramData.fill(0);
+        chainsCount = 0;
+        chart.update();
+        document.getElementById('totalChains').innerText = 0;
+        document.getElementById('lastX').innerText = "-";
+        document.getElementById('output').innerText = "Statistik wurde zurückgesetzt.";
+    }
+</script>
+
+</body>
+</html>
